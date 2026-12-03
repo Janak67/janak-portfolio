@@ -1,7 +1,7 @@
 const contactConfig = {
-  email: "",
-  github: "",
-  linkedin: "",
+  email: "chandegrajanak6742@gmail.com",
+  github: "https://github.com/janak",
+  linkedin: "https://www.linkedin.com/in/janak",
   formEndpoint: "",
 };
 
@@ -234,54 +234,127 @@ contactForm.addEventListener("submit", async (event) => {
 });
 
 function setupParticles() {
-  if (reducedMotion.matches) return;
   const canvas = document.querySelector(".particle-field");
+  if (!canvas) return;
   const context = canvas.getContext("2d");
   if (!context) return;
   let particles = [];
   let frame = 0;
+  let lastFrame = 0;
+  let running = false;
+
+  function randomBetween(min, max) {
+    return min + Math.random() * (max - min);
+  }
+
+  function createParticle() {
+    const size = Math.random();
+    const radius =
+      size < 0.62
+        ? randomBetween(0.8, 1.35)
+        : size < 0.92
+          ? randomBetween(1.5, 2.2)
+          : randomBetween(2.4, 3.1);
+    const direction = Math.random() * Math.PI * 2;
+    const speed = radius > 2.3 ? randomBetween(2, 7) : randomBetween(4, 13);
+    const color = Math.random() < 0.18 ? "190, 157, 255" : "174, 205, 255";
+    return {
+      x: Math.random() * window.innerWidth,
+      y: Math.random() * window.innerHeight,
+      radius,
+      vx: Math.cos(direction) * speed,
+      vy: Math.sin(direction) * speed,
+      alpha:
+        radius > 2.3
+          ? randomBetween(0.55, 0.82)
+          : radius > 1.4
+            ? randomBetween(0.4, 0.68)
+            : randomBetween(0.3, 0.52),
+      color,
+      glow: radius > 1.8 && Math.random() < 0.65,
+      twinkle: Math.random() < 0.45,
+      twinkleSpeed: randomBetween(0.00045, 0.0011),
+      phase: Math.random() * Math.PI * 2,
+    };
+  }
+
   function resize() {
     const ratio = Math.min(window.devicePixelRatio || 1, 1.5);
     canvas.width = Math.floor(window.innerWidth * ratio);
     canvas.height = Math.floor(window.innerHeight * ratio);
     context.setTransform(ratio, 0, 0, ratio, 0, 0);
-    particles = Array.from(
-      { length: Math.min(42, Math.floor(window.innerWidth / 32)) },
-      () => ({
-        x: Math.random() * window.innerWidth,
-        y: Math.random() * window.innerHeight,
-        radius: Math.random() * 1.2 + 0.3,
-        speed: Math.random() * 0.12 + 0.025,
-        alpha: Math.random() * 0.32 + 0.08,
-      }),
+    const count = Math.max(
+      42,
+      Math.min(
+        120,
+        Math.floor((window.innerWidth * window.innerHeight) / 14000),
+      ),
     );
+    particles = Array.from({ length: count }, createParticle);
   }
-  function draw() {
+
+  function draw(now) {
+    if (document.hidden || reducedMotion.matches) {
+      stop();
+      return;
+    }
+    const elapsed = lastFrame ? Math.min((now - lastFrame) / 1000, 0.05) : 0;
+    lastFrame = now;
     context.clearRect(0, 0, window.innerWidth, window.innerHeight);
     particles.forEach((particle) => {
-      particle.y -= particle.speed;
-      if (particle.y < -2) particle.y = window.innerHeight + 2;
+      particle.x += particle.vx * elapsed;
+      particle.y += particle.vy * elapsed;
+      if (particle.x < -particle.radius)
+        particle.x = window.innerWidth + particle.radius;
+      else if (particle.x > window.innerWidth + particle.radius)
+        particle.x = -particle.radius;
+      if (particle.y < -particle.radius)
+        particle.y = window.innerHeight + particle.radius;
+      else if (particle.y > window.innerHeight + particle.radius)
+        particle.y = -particle.radius;
+
+      const twinkle = particle.twinkle
+        ? 0.78 +
+          0.22 *
+            ((Math.sin(now * particle.twinkleSpeed + particle.phase) + 1) / 2)
+        : 1;
       context.beginPath();
       context.arc(particle.x, particle.y, particle.radius, 0, Math.PI * 2);
-      context.fillStyle = `rgba(148, 193, 230, ${particle.alpha})`;
+      context.fillStyle = `rgba(${particle.color}, ${particle.alpha * twinkle})`;
+      context.shadowColor = particle.glow
+        ? `rgba(${particle.color}, 0.8)`
+        : "transparent";
+      context.shadowBlur = particle.glow ? particle.radius * 4 : 0;
       context.fill();
     });
     frame = window.requestAnimationFrame(draw);
   }
+
+  function start() {
+    if (running || document.hidden || reducedMotion.matches) return;
+    running = true;
+    lastFrame = 0;
+    frame = window.requestAnimationFrame(draw);
+  }
+
+  function stop() {
+    if (!running) return;
+    running = false;
+    window.cancelAnimationFrame(frame);
+  }
+
   resize();
-  draw();
-  window.addEventListener(
-    "resize",
-    () => {
-      window.cancelAnimationFrame(frame);
-      resize();
-      draw();
-    },
-    { passive: true },
-  );
+  window.addEventListener("resize", resize, { passive: true });
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden) window.cancelAnimationFrame(frame);
-    else draw();
+    if (document.hidden) stop();
+    else start();
   });
+  reducedMotion.addEventListener("change", () => {
+    if (reducedMotion.matches) {
+      stop();
+      context.clearRect(0, 0, window.innerWidth, window.innerHeight);
+    } else start();
+  });
+  start();
 }
 setupParticles();
